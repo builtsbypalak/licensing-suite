@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+
+{% block title %}{{ client.name }} - SenseLive License Hub{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+  <div class="header-title">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+      <a href="{{ url_for('clients_view') }}" style="color: var(--text-muted); text-decoration: none; font-size: 13px;">&larr; All Clients</a>
+      <span style="color: var(--border);">/</span>
+      <span class="code-pill">{{ client.code }}</span>
+    </div>
+    <h1>{{ client.name }}</h1>
+    <p>
+      {% if client.contact_person %}Contact: <strong>{{ client.contact_person }}</strong> &bull; {% endif %}
+      {% if client.email %}Email: <strong>{{ client.email }}</strong> &bull; {% endif %}
+      {% if client.phone %}Phone: <strong>{{ client.phone }}</strong>{% endif %}
+    </p>
+  </div>
+  <div style="display: flex; gap: 10px;">
+    <a href="{{ url_for('export_license', client_id=client.id) }}" class="btn btn-primary" title="Download cryptographically signed senselive.lic file">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+      Download senselive.lic
+    </a>
+  </div>
+</div>
+
+<!-- Platform MAC Card -->
+<div class="card" style="padding: 20px 24px; margin-bottom: 20px;">
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <div style="background: var(--accent-soft); padding: 12px; border-radius: 10px; color: var(--primary);">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+      </div>
+      <div>
+        <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Platform Physical MAC Address</span>
+        <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
+          <span class="code-pill" style="font-size: 15px; font-weight: 700; color: var(--primary);">{{ client.mac_address or '00-00-00-00-00-00' }}</span>
+          <button class="btn btn-secondary btn-sm" onclick="openModal('editMacModal')">Edit MAC</button>
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 16px; align-items: center;">
+      <div style="text-align: right;">
+        <span style="font-size: 12px; color: var(--text-muted); display: block;">Total Managed Sensors</span>
+        <strong style="font-size: 18px; color: var(--text-main);">{{ devices | length }} Device(s)</strong>
+      </div>
+      <button class="btn btn-success" onclick="openModal('addDeviceModal')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Add IoT Device
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 1-Year License Status Card -->
+<div class="card" style="padding: 20px 24px; margin-bottom: 24px; border-left: 4px solid {% if license_info and not license_info.is_expired and license_info.mac_matches %}#007a4d{% else %}#eab308{% endif %};">
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+        <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Platform 1-Year License & Passkey</span>
+        {% if license_info and not license_info.is_expired and license_info.mac_matches %}
+          <span class="badge badge-success">Active &bull; {{ license_info.time_display }}</span>
+        {% elif license_info and license_info.is_expired %}
+          <span class="badge badge-danger">Expired &bull; Renewal Required</span>
+        {% elif license_info and not license_info.mac_matches %}
+          <span class="badge badge-warning">MAC Address Changed</span>
+        {% else %}
+          <span class="badge badge-secondary">Ready to Issue</span>
+        {% endif %}
+      </div>
+
+      {% if license_info and not license_info.is_expired and license_info.mac_matches %}
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+          <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Active Passkey:</span>
+          <span class="code-pill" style="font-size: 14px; font-weight: 700; color: var(--primary);" id="clientPasskey">{{ license_info.passkey }}</span>
+          <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('{{ license_info.passkey }}'); alert('Passkey copied to clipboard: {{ license_info.passkey }}');" title="Copy Passkey">
+            Copy
+          </button>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted);">
+          Issued: <strong>{{ license_info.issued_at }}</strong> &bull; Valid Until: <strong style="color: var(--text-main);">{{ license_info.expires_at }}</strong>
+        </div>
+      {% elif license_info and license_info.is_expired %}
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 14px; margin-bottom: 6px;">
+          <span style="font-size: 13px; color: #b91c1c; font-weight: 600;">
+            ⚠️ This license expired on <strong>{{ license_info.expires_at }}</strong>. Click below to issue a renewed license.
+          </span>
+        </div>
+      {% else %}
+        <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
+          {% if license_info and not license_info.mac_matches %}
+            Physical MAC was updated. Click below to issue a new license locked to the updated hardware MAC.
+          {% else %}
+            Generate the initial node-locked license package for this client.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <a href="{{ url_for('export_license', client_id=client.id) }}" class="btn btn-primary" title="Download or Renew .lic file">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        {% if license_info and not license_info.is_expired and license_info.mac_matches %}
+          Download senselive.lic
+        {% elif license_info and license_info.is_expired %}
+          Renew & Download .lic
+        {% else %}
+          Generate License (.lic)
+        {% endif %}
+      </a>
+
+      <form method="POST" action="{{ url_for('renew_client_license', client_id=client.id) }}" style="display: inline;" onsubmit="return confirm('Generate a NEW renewed license for this client?');">
+        <button type="submit" class="btn btn-secondary" title="Generates a new renewed key">
+          Renew / Issue New Key
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Devices Section -->
+<div class="card">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+    <div>
+      <h3 style="font-size: 16px; font-weight: 700;">IoT Device Fleet & Individual Deadlines</h3>
+      <p style="font-size: 12.5px; color: var(--text-muted);">Manage field sensors, PLCs, and their respective subscription deadlines.</p>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="openModal('addDeviceModal')">
+      + Add Sensor / PLC
+    </button>
+  </div>
+
+  {% if devices %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Device Name</th>
+            <th>Device ID / Token</th>
+            <th>Category</th>
+            <th>Installed Line / Location</th>
+            <th>Deadline</th>
+            <th>Status</th>
+            <th style="text-align: right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in devices %}
+            <tr>
+              <td><strong>{{ d.device_name }}</strong></td>
+              <td><span class="code-pill">{{ d.device_id }}</span></td>
+              <td><span class="badge badge-secondary">{{ d.category }}</span></td>
+              <td>{{ d.location or '—' }}</td>
+              <td>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600;">
+                  {{ d.deadline }}
+                </span>
+                <span style="font-size: 11px; color: var(--text-muted); display: block;">
+                  {% if d.days_left < 0 %}
+                    Expired {{ d.days_left | abs }}d ago
+                  {% elif d.days_left == 0 %}
+                    Expires Today!
+                  {% else %}
+                    {{ d.days_left }} days left
+                  {% endif %}
+                </span>
+              </td>
+              <td>
+                <span class="badge badge-{{ d.status_badge }}">
+                  ● {{ d.status_text }}
+                </span>
+              </td>
+              <td style="text-align: right;">
+                <form method="POST" action="{{ url_for('renew_device', device_id=d.id) }}" style="display: inline;">
+                  <button type="submit" class="btn btn-secondary btn-sm" title="Extend subscription by 1 year">
+                    Renew (+1 Yr)
+                  </button>
+                </form>
+                <form method="POST" action="{{ url_for('delete_device', device_id=d.id) }}" style="display: inline;" onsubmit="return confirm('Remove this device from the license?');">
+                  <button type="submit" class="btn btn-secondary btn-sm" style="color: #ef4444;" title="Delete Device">
+                    &times;
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+      No IoT devices added to this client yet. Click <strong>Add IoT Device</strong> to add your first sensor.
+    </div>
+  {% endif %}
+</div>
+
+<!-- Edit MAC Modal -->
+<div class="modal-overlay" id="editMacModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Update Platform MAC Address</h3>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('editMacModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('update_client_mac', client_id=client.id) }}">
+      <div class="form-group">
+        <label class="form-label">Platform Physical MAC Address *</label>
+        <input type="text" name="mac_address" class="form-input" value="{{ client.mac_address }}" style="font-family: 'JetBrains Mono', monospace;" required>
+        <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">
+          12-character hex obtained from client device via <code>getmac</code>
+        </span>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('editMacModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update MAC</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Device Modal -->
+<div class="modal-overlay" id="addDeviceModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Add IoT Device / Sensor</h3>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('addDeviceModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('add_device') }}">
+      <input type="hidden" name="client_id" value="{{ client.id }}">
+      <div class="form-group">
+        <label class="form-label">Device Name *</label>
+        <input type="text" name="device_name" class="form-input" placeholder="e.g. Main Incomer Energy Meter" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Device ID / Platform Token *</label>
+        <input type="text" name="device_id" class="form-input" placeholder="e.g. EM-LINE-01" style="font-family: 'JetBrains Mono', monospace;" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select name="category" class="form-select">
+          <option value="Energy Meter">Energy Meter</option>
+          <option value="Vibration Sensor">Vibration Sensor</option>
+          <option value="Temperature Sensor">Temperature Sensor</option>
+          <option value="Pressure Transmitter">Pressure Transmitter</option>
+          <option value="PLC / Gateway">PLC / Gateway</option>
+          <option value="Flow Meter">Flow Meter</option>
+          <option value="Environmental Sensor">Environmental Sensor</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Machine Line / Location</label>
+        <input type="text" name="location" class="form-input" placeholder="e.g. Line 1 - Compressor Room">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Subscription Deadline (YYYY-MM-DD) *</label>
+        <input type="date" name="deadline" class="form-input" required>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addDeviceModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Device</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+</script>
+{% endblock %}

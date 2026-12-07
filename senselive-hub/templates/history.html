@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}License History - SenseLive License Hub{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+  <div class="header-title">
+    <h1>License Generation Audit History</h1>
+    <p>Permanent cryptographic log of all exported <code>senselive.lic</code> license packages.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Issued Date</th>
+          <th>Client</th>
+          <th>Platform MAC</th>
+          <th>Devices</th>
+          <th>1-Year Passkey</th>
+          <th>Signature</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if history %}
+          {% for h in history %}
+            <tr>
+              <td>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; display: block;">
+                  {{ h.issued_at }}
+                </span>
+                {% if h.expires_at %}
+                  <span style="font-size: 11px; color: var(--text-muted);">
+                    Expires: {{ h.expires_at[:10] }}
+                  </span>
+                {% endif %}
+              </td>
+              <td><strong>{{ h.client_name }}</strong></td>
+              <td><span class="code-pill">{{ h.mac_address or '00-00-00-00-00-00' }}</span></td>
+              <td><span class="badge badge-secondary">{{ h.device_count }} Devices</span></td>
+              <td>
+                {% if h.passkey %}
+                  <span class="code-pill" style="font-size: 11px; font-weight: 700; color: var(--primary);" title="1-Year Locked Passkey">
+                    {{ h.passkey }}
+                  </span>
+                {% else %}
+                  <span style="color: var(--text-muted); font-size: 11px;">Standard (.lic)</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="code-pill" style="font-size: 11px;" title="{{ h.signature }}">
+                  {{ h.signature[:12] }}...
+                </span>
+              </td>
+              <td style="text-align: right;">
+                <a href="{{ url_for('download_history_license', history_id=h.id) }}" class="btn btn-secondary btn-sm" title="Re-download this exact signed file">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: -2px; margin-right: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  Download File
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 40px; color: var(--text-muted);">
+              No licenses exported yet. Go to a client's page and click <strong>Export Signed License (.lic)</strong>.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SenseLive License Hub{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+  <div class="header-title">
+    <h1>License & Device Overview</h1>
+    <p>Monitor IoT sensor subscriptions, node-locked deadlines, and client renewals.</p>
+  </div>
+  <div>
+    <button class="btn btn-primary" onclick="openModal('addClientModal')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      Add New Client
+    </button>
+  </div>
+</div>
+
+<!-- KPI Metric Cards -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <span class="kpi-label">Total Clients</span>
+    <span class="kpi-value">{{ total_clients }}</span>
+    <span class="kpi-desc">Registered industrial clients</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Active Licenses</span>
+    <span class="kpi-value" style="color: #15803d;">{{ active_licenses }}</span>
+    <span class="kpi-desc">Compliant Platform licenses</span>
+  </div>
+  <div class="kpi-card" {% if expired_licenses > 0 %}style="border-color: #fca5a5; background: #fff5f5;"{% endif %}>
+    <span class="kpi-label">Expired Licenses</span>
+    <span class="kpi-value" style="color: #b91c1c;">{{ expired_licenses }}</span>
+    <span class="kpi-desc">{% if expired_licenses > 0 %}Action required: Renew now{% else %}All platforms current{% endif %}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">IoT Field Devices</span>
+    <span class="kpi-value">{{ total_devices }}</span>
+    <span class="kpi-desc">{{ active_count }} active sensors</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Expired Devices</span>
+    <span class="kpi-value" style="color: #b91c1c;">{{ expired_count }}</span>
+    <span class="kpi-desc">Sensor subscriptions</span>
+  </div>
+</div>
+
+<!-- Client Platform Licenses Status Table -->
+<div class="card" style="margin-bottom: 24px;">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+    <div>
+      <h3 style="font-size: 16px; font-weight: 700;">Client Platform License Status</h3>
+      <p style="font-size: 12.5px; color: var(--text-muted);">Real-time node-locked license compliance across all clients.</p>
+    </div>
+    <a href="{{ url_for('clients_view') }}" class="btn btn-secondary btn-sm">View All Clients &rarr;</a>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Client Name</th>
+          <th>Client Code</th>
+          <th>Hardware MAC</th>
+          <th>License Status</th>
+          <th>Devices</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in clients %}
+          <tr>
+            <td>
+              <a href="{{ url_for('client_detail', client_id=c.id) }}" style="font-size: 14px; font-weight: 700; color: var(--primary); text-decoration: none;">
+                {{ c.name }}
+              </a>
+            </td>
+            <td><span class="code-pill">{{ c.code }}</span></td>
+            <td><span class="code-pill" style="font-size: 12px; color: var(--primary);">{{ c.mac_address or '—' }}</span></td>
+            <td>
+              <span class="badge {{ c.license_badge }}">
+                {{ c.license_status }}
+                {% if c.license_info and not c.license_info.is_expired and c.license_info.mac_matches %}
+                  &bull; {{ c.license_time }}
+                {% endif %}
+              </span>
+            </td>
+            <td><span class="badge badge-secondary">{{ c.device_count }} Device(s)</span></td>
+            <td style="text-align: right;">
+              <a href="{{ url_for('client_detail', client_id=c.id) }}" class="btn btn-secondary btn-sm">
+                {% if c.license_status == 'Expired' %}
+                  Renew Key &rarr;
+                {% else %}
+                  Manage &rarr;
+                {% endif %}
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Upcoming Renewals & All Devices Table (SERVER column removed) -->
+<div class="card">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+    <div>
+      <h3 style="font-size: 16px; font-weight: 700;">IoT Device Subscriptions & Deadlines</h3>
+      <p style="font-size: 12.5px; color: var(--text-muted);">Real-time status of all field sensors across clients.</p>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Client</th>
+          <th>Device Name</th>
+          <th>Device ID</th>
+          <th>Category</th>
+          <th>Deadline</th>
+          <th>Status</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if devices %}
+          {% for d in devices %}
+            <tr>
+              <td>
+                <a href="{{ url_for('client_detail', client_id=d.client_id) }}" style="font-weight: 600; color: var(--primary); text-decoration: none;">
+                  {{ d.client_name }}
+                </a>
+              </td>
+              <td><strong>{{ d.device_name }}</strong></td>
+              <td><span class="code-pill">{{ d.device_id }}</span></td>
+              <td><span class="badge badge-secondary">{{ d.category }}</span></td>
+              <td>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 600;">
+                  {{ d.deadline }}
+                </span>
+                <span style="font-size: 11px; color: var(--text-muted); display: block;">
+                  {% if d.days_left < 0 %}
+                    Expired {{ d.days_left | abs }}d ago
+                  {% elif d.days_left == 0 %}
+                    Expires Today!
+                  {% else %}
+                    {{ d.days_left }} days left
+                  {% endif %}
+                </span>
+              </td>
+              <td>
+                <span class="badge badge-{{ d.status_badge }}">
+                  ● {{ d.status_text }}
+                </span>
+              </td>
+              <td style="text-align: right;">
+                <form method="POST" action="{{ url_for('renew_device', device_id=d.id) }}" style="display: inline;">
+                  <button type="submit" class="btn btn-secondary btn-sm" title="Extend subscription by 1 year">
+                    Renew (+1 Yr)
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 40px; color: var(--text-muted);">
+              No IoT devices added yet. Click <strong>Add New Client</strong> to register a client and onboard devices.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Client Modal -->
+<div class="modal-overlay" id="addClientModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Add New Client</h3>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('addClientModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('add_client') }}">
+      <div class="form-group">
+        <label class="form-label">Client / Company Name *</label>
+        <input type="text" name="name" class="form-input" placeholder="e.g. Acme Industrial Corp" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Client Code (Short ID) *</label>
+        <input type="text" name="code" class="form-input" placeholder="e.g. ACME" style="text-transform: uppercase;" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Platform Physical MAC Address *</label>
+        <input type="text" name="mac_address" class="form-input" placeholder="e.g. AA-BB-CC-DD-EE-FF" style="font-family: 'JetBrains Mono', monospace;" required>
+        <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">
+          12-character hex obtained from client device via <code>getmac</code>
+        </span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contact Person</label>
+        <input type="text" name="contact_person" class="form-input" placeholder="e.g. Alex Mercer">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contact Email</label>
+        <input type="email" name="email" class="form-input" placeholder="e.g. admin@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input type="text" name="phone" class="form-input" placeholder="e.g. +1 555-010-1000">
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addClientModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Client</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+</script>
+{% endblock %}
